@@ -1,0 +1,663 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>我们的恋爱补给站 ❤️</title>
+    
+    <!-- 1. 引入必要的工具库 (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/leancloud-storage@4.15.0/dist/av-min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@400;700&display=swap');
+        
+        body { font-family: 'Noto Sans SC', sans-serif; background-color: #fff1f2; }
+        .animate-fade-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-spin-slow { animation: spin 8s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .animate-shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake { 10%, 90% { transform: translate3d(-1px, 0, 0); } 20%, 80% { transform: translate3d(2px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-4px, 0, 0); } 40%, 60% { transform: translate3d(4px, 0, 0); } }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+        .perspective-1000 { perspective: 1000px; }
+        .backface-hidden { backface-visibility: hidden; }
+        .rotate-y-180 { transform: rotateY(180deg); }
+        .preserve-3d { transform-style: preserve-3d; }
+    </style>
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://aistudiocdn.com/react@^19.2.0",
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
+    "react/": "https://aistudiocdn.com/react@^19.2.0/",
+    "lucide-react": "https://aistudiocdn.com/lucide-react@^0.554.0",
+    "canvas-confetti": "https://aistudiocdn.com/canvas-confetti@^1.9.4"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // ==========================================
+        // 👇👇👇 请在这里填入你的 LeanCloud 配置 👇👇👇
+        // ==========================================
+        const LC_APP_ID = "d8qmvS8x6P9KNj74t2xT67QL-gzGzoHsz"; 
+        const LC_APP_KEY = "65BWxTgf02mScaKAACc59Vy7"; 
+        const LC_SERVER_URL = "https://d8qmvs8x.lc-cn-n1-shared.com"; 
+        // ==========================================
+
+        // --- 常量配置 ---
+        const START_DATE = "2025-11-04"; 
+        const ANNIVERSARY_CODE = "20040112"; 
+        const SECRET_PASS = "love100";   
+        
+        const SCRATCH_REWARDS = ["红包0.01元 🛒", "洗脚券一张 💆", "红包0.88元 🕊️", "制定一次约会计划 🌹", "请吃爱吃的巧克力 🍫 ", "现金红包 52.0 元 🧧", "晚睡十分钟特权 💤", "谢谢惠顾 👑", "亲亲一个 💋", "抱抱一次 🤗", "清空购物车(限100元) 🎁", "做一顿饭 🍳"];
+        const SYNC_TASKS = [
+            { title: "云干杯", task: "各自倒一杯水，隔着屏幕碰杯 🍻" },
+            { title: "同片天空", task: "拍一张现在的天空发给对方 ☁️" },
+            { title: "听心跳", task: "发送一段 10 秒钟的语音，只录你的呼吸声给对方🎙️" },
+            { title: "默契晚餐", task: "拍一个吃晚饭的低脂小视频 🍜" },
+            { title: "我想见你", task: "打开前置摄像头，拍一张现在的自己发过去 📸" },
+            { title: "晚安吻", task: "睡前视频，隔着屏幕亲一下才挂断 💋" }
+        ];
+        const BOOK_ANSWERS = ["听你的，你最大 ❤️", "见面就亲他一口", "不要犹豫，买！", "再坚持一下下", "结果会超级好的", "给对方一个大大的拥抱", "今晚早点睡，梦里见", "这件事由你决定", "相信你的直觉", "下次见面再做"];
+        const COMFORT_MESSAGES = ["皇帝陛下是全世界最可爱的女孩子！", "没关系的，我会一直陪着你。", "抱抱~ 无论在哪里，心在一起。", "陛下的笑容就是是我的太阳，快出来吧🌞", "谁惹我们宝宝不开心了？我去揍他！👊", "摸摸头，不气不气~"];
+        const FOOD_LIST = ["重庆鸡公煲 🍲", "开发个新口味 🍖", "曹氏鸭脖 🍗", "麻辣烫 🥘", "肠粉 🍛", "麦当劳 🍟", "螺蛳粉 🍜", "胡辣汤 🥟", "去食堂转转 🥪"];
+        
+        // 🎮 游戏关卡生成器 (生成 66 关)
+        const generateGameLevels = () => {
+            const baseLevels = [
+                {id:1, name:"初识青涩", pairs:2, cols:"grid-cols-2", maxMoves: 6, reward: 1},
+                {id:2, name:"渐入佳境", pairs:3, cols:"grid-cols-3", maxMoves: 10, reward: 2}, 
+                {id:3, name:"心动加速", pairs:4, cols:"grid-cols-4", maxMoves: 16, reward: 3}, 
+                {id:4, name:"热恋情深", pairs:6, cols:"grid-cols-3", maxMoves: 24, reward: 4}, 
+                {id:5, name:"难舍难分", pairs:6, cols:"grid-cols-4", maxMoves: 30, reward: 5},
+                {id:6, name:"心有灵犀", pairs:8, cols:"grid-cols-4", maxMoves: 40, reward: 6},
+                {id:7, name:"灵魂伴侣", pairs:10, cols:"grid-cols-5", maxMoves: 50, reward: 7},
+                {id:8, name:"一生一世", pairs:12, cols:"grid-cols-4", maxMoves: 60, reward: 8},
+                {id:9, name:"天长地久", pairs:15, cols:"grid-cols-5", maxMoves: 80, reward: 9},
+                {id:10, name:"永不分离", pairs:18, cols:"grid-cols-6", maxMoves: 100, reward: 10}
+            ];
+            const levels = [...baseLevels];
+            for (let i = 11; i <= 66; i++) {
+                let pairs = Math.min(18, 8 + Math.floor((i - 11) / 5));
+                let cols = "grid-cols-4";
+                if (pairs >= 10) cols = "grid-cols-5";
+                if (pairs >= 15) cols = "grid-cols-6";
+                let baseMoves = pairs * 2.5; 
+                let extraMoves = 20 - Math.floor(i / 5); 
+                let maxMoves = Math.floor(baseMoves + Math.max(5, extraMoves));
+                levels.push({
+                    id: i,
+                    name: `爱的试炼 · 第${i}层`,
+                    pairs: pairs,
+                    cols: cols,
+                    maxMoves: maxMoves,
+                    reward: i 
+                });
+            }
+            return levels;
+        };
+
+        const GAME_LEVELS = generateGameLevels();
+        const EMOJIS = ['🐱', '🐶', '🌹', '❤️', '🍦', '💍', '🌙', '🎁', '🥑', '🍒', '🦋', '🧸', '🦄', '🌈', '🍩', '🍕', '🍟', '🚲', '🚀', '⭐', '🎈', '🎵', '☀️', '🔥', '💧', '⚡', '❄️'];
+
+        // --- SVG 图标组件 ---
+        const Icon = ({ path, className, size = 24, fill = "none" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>{path}</svg>
+        );
+        const Icons = {
+            ArrowLeft: (p) => <Icon {...p} path={<><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></>} />,
+            Music: (p) => <Icon {...p} path={<><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></>} />,
+            Heart: (p) => <Icon {...p} path={<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>} />,
+            Frown: (p) => <Icon {...p} path={<><circle cx="12" cy="12" r="10"/><path d="M16 16s-1.5-2-4-2-4 2-4 2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></>} />,
+            Meh: (p) => <Icon {...p} path={<><circle cx="12" cy="12" r="10"/><line x1="8" x2="16" y1="15" y2="15"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></>} />,
+            Smile: (p) => <Icon {...p} path={<><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></>} />,
+            Utensils: (p) => <Icon {...p} path={<><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></>} />,
+            HeartHandshake: (p) => <Icon {...p} path={<><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M12 5 9.04 7.96a2.17 2.17 0 0 0 0 3.08v0c.82.82 2.13.85 3 .07l2.07-1.9a2.82 2.82 0 0 1 3.15-.49l2.87 1.63a1.4 1.4 0 0 1 .49 1.9l-.65.98a2.53 2.53 0 0 1-2.07 1.14h-1.03a11.16 11.16 0 0 1-7.87-3.26L2 4"/></>} />,
+            MessageSquareHeart: (p) => <Icon {...p} path={<><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M14.8 9A2 2 0 0 0 13 8c-1 0-2 1-3 3-1-2-2-3-3-3a2 2 0 0 0-1.8 1"/><path d="M12 9h.01"/></>} />,
+            Gamepad2: (p) => <Icon {...p} path={<><line x1="6" x2="10" y1="12" y2="12"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="15" x2="15.01" y1="13" y2="13"/><line x1="18" x2="18.01" y1="11" y2="11"/><rect width="20" height="12" x="2" y="6" rx="2"/></>} />,
+            Ticket: (p) => <Icon {...p} path={<><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></>} />,
+            Book: (p) => <Icon {...p} path={<><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></>} />,
+            Camera: (p) => <Icon {...p} path={<><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></>} />,
+            Send: (p) => <Icon {...p} path={<><line x1="22" x2="11" y1="2" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></>} />,
+            Cloud: (p) => <Icon {...p} path={<path d="M17.5 19c0-1.7-1.3-3-3-3h-1.1c-.2-3.2-2.7-5.5-5.9-5.5-3.3 0-6 2.8-6 6.3 0 .4.1.9.2 1.3-1.6.4-2.7 1.8-2.7 3.5 0 2 1.7 3.6 3.7 3.6h11.2c2 0 3.6-1.6 3.6-3.6"/>} />,
+            CloudOff: (p) => <Icon {...p} path={<><path d="m2 2 20 20"/><path d="M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193"/><path d="M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07"/></>} />,
+            Loader2: (p) => <Icon {...p} className={`${p.className} animate-spin`} path={<path d="M21 12a9 9 0 1 1-6.219-8.56"/>} />,
+            Dices: (p) => <Icon {...p} path={<><rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/></>} />,
+            RefreshCcw: (p) => <Icon {...p} path={<><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></>} />,
+            Lock: (p) => <Icon {...p} path={<><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></>} />,
+            Coins: (p) => <Icon {...p} path={<><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></>} />
+        };
+
+        // --- 图片压缩助手函数 ---
+        const resizeImage = (file) => {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.src = e.target.result;
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        let width = img.width;
+                        let height = img.height;
+                        const MAX_SIZE = 800; 
+                        if (width > height) {
+                            if (width > MAX_SIZE) { height *= MAX_SIZE / width; width = MAX_SIZE; }
+                        } else {
+                            if (height > MAX_SIZE) { width *= MAX_SIZE / height; height = MAX_SIZE; }
+                        }
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+                        resolve(canvas.toDataURL('image/jpeg', 0.6));
+                    };
+                };
+            });
+        };
+
+        // --- 服务层：LeanCloud ---
+        let isLeanCloudInitialized = false;
+        const LOCAL_STORAGE_KEY = 'love_station_messages';
+        const GALLERY_KEY = 'love_station_gallery';
+        const GAME_DATA_KEY = 'love_station_game_data';
+
+        const initLeanCloud = () => {
+            if (isLeanCloudInitialized) return true;
+            if (!LC_APP_ID || !LC_APP_KEY) return false;
+            if (typeof AV !== 'undefined') {
+                try {
+                    AV.init({ appId: LC_APP_ID, appKey: LC_APP_KEY, serverURL: LC_SERVER_URL || undefined });
+                    isLeanCloudInitialized = true;
+                    return true;
+                } catch (e) { console.error("LC Init Failed", e); return false; }
+            }
+            return false;
+        };
+
+        const isCloudMode = () => !!(LC_APP_ID && LC_APP_KEY && typeof AV !== 'undefined');
+
+        const getMessages = async () => {
+            if (initLeanCloud()) {
+                try {
+                    const query = new AV.Query('Message');
+                    query.descending('createdAt');
+                    query.limit(50);
+                    const results = await query.find();
+                    return results.map(obj => ({
+                        id: obj.id,
+                        text: obj.get('text'),
+                        sender: obj.get('sender'),
+                        timestamp: obj.createdAt.getTime(),
+                    })).reverse(); 
+                } catch (error) { console.error("LC fetch error", error); }
+            }
+            return JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]');
+        };
+
+        const saveMessage = async (text) => {
+            const msg = { id: Date.now().toString(), text, sender: 'Me', timestamp: Date.now() };
+            if (initLeanCloud()) {
+                const MessageClass = AV.Object.extend('Message');
+                const m = new MessageClass();
+                m.set('text', text); m.set('sender', 'Me');
+                const s = await m.save();
+                return { ...msg, id: s.id, timestamp: s.createdAt.getTime() };
+            }
+            const cur = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]');
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify([...cur, msg]));
+            return msg;
+        };
+
+        // --- 组件区 ---
+
+        const MessageBoard = () => {
+            const [messages, setMessages] = useState([]);
+            const [inputText, setInputText] = useState('');
+            const [loading, setLoading] = useState(false);
+            const [isCloud, setIsCloud] = useState(false);
+            const endRef = useRef(null);
+
+            useEffect(() => {
+                setIsCloud(isCloudMode());
+                const load = async () => { setLoading(true); setMessages(await getMessages()); setLoading(false); };
+                load();
+                if (isCloudMode()) { const i = setInterval(async () => setMessages(await getMessages()), 5000); return () => clearInterval(i); }
+            }, []);
+
+            useEffect(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), [messages]);
+
+            const handleSend = async () => {
+                if (!inputText.trim()) return;
+                const txt = inputText; setInputText('');
+                const tmp = { id: 't-'+Date.now(), text: txt, sender: 'Me', timestamp: Date.now() };
+                setMessages(p => [...p, tmp]);
+                try { const saved = await saveMessage(txt); setMessages(p => p.map(m => m.id===tmp.id?saved:m)); }
+                catch { setMessages(p => p.filter(m => m.id!==tmp.id)); setInputText(txt); }
+            };
+
+            return (
+                <div className="bg-white rounded-3xl shadow-xl border-2 border-pink-100 flex flex-col h-[600px] overflow-hidden">
+                    <div className="bg-pink-50 p-4 border-b border-pink-100 flex justify-between items-center">
+                        <div className="flex items-center text-pink-600 font-bold"><Icons.MessageSquareHeart className="mr-2" size={18}/> 悄悄话</div>
+                        <div className="text-[10px] bg-white/50 px-2 py-1 rounded-full text-gray-500 flex items-center gap-1">{isCloud?<><Icons.Cloud size={10} className="text-green-500"/> 已同步</>:<><Icons.CloudOff size={10}/> 本地</>}</div>
+                    </div>
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50/50 scrollbar-hide">
+                        {loading && !messages.length ? <div className="flex justify-center py-10"><Icons.Loader2 className="animate-spin text-pink-400"/></div> :
+                         !messages.length ? <div className="h-full flex flex-col items-center justify-center text-gray-300"><Icons.Heart size={40} className="mb-2 opacity-50"/><p className="text-xs">还没有留言哦</p></div> :
+                         messages.map(m => (<div key={m.id} className={`flex ${m.sender==='Me'?'justify-end':'justify-start'}`}><div className={`px-4 py-2 rounded-2xl max-w-[85%] text-sm break-words shadow-sm ${m.sender==='Me'?'bg-pink-500 text-white rounded-tr-none':'bg-white text-gray-700 rounded-tl-none'}`}>{m.text}</div></div>))}
+                        <div ref={endRef}/>
+                    </div>
+                    <div className="p-3 bg-white border-t flex gap-2"><input value={inputText} onChange={e=>setInputText(e.target.value)} onKeyDown={e=>e.key==='Enter'&&handleSend()} className="flex-1 bg-gray-100 rounded-full px-4 text-sm outline-none" placeholder="说点什么..."/><button onClick={handleSend} disabled={!inputText.trim()} className="w-10 h-10 bg-pink-500 text-white rounded-full flex items-center justify-center shadow hover:bg-pink-600 disabled:opacity-50"><Icons.Send size={18}/></button></div>
+                </div>
+            );
+        };
+
+        // --- 游戏组件 (升级版) ---
+        const MatchingGame = () => {
+            const [gameData, setGameData] = useState({ coins: 0, unlockedLevel: 1 });
+            const [level, setLevel] = useState(GAME_LEVELS[0]);
+            const [cards, setCards] = useState([]);
+            const [flipped, setFlipped] = useState([]);
+            const [moves, setMoves] = useState(0);
+            const [isCompleted, setIsCompleted] = useState(false);
+
+            useEffect(() => {
+                const saved = JSON.parse(localStorage.getItem(GAME_DATA_KEY) || '{"coins":0,"unlockedLevel":1}');
+                setGameData(saved);
+                const maxLvl = Math.min(saved.unlockedLevel, GAME_LEVELS.length);
+                setLevel(GAME_LEVELS[maxLvl-1]);
+            }, []);
+
+            const saveGameData = (newData) => {
+                setGameData(newData);
+                localStorage.setItem(GAME_DATA_KEY, JSON.stringify(newData));
+            };
+
+            useEffect(() => {
+                initGame();
+            }, [level]);
+
+            const initGame = () => {
+                const items = EMOJIS.slice(0, level.pairs);
+                const deck = [...items, ...items].sort(() => Math.random() - 0.5).map((e, i) => ({ id: i, content: e, flipped: false, matched: false }));
+                setCards(deck); setMoves(0); setFlipped([]); setIsCompleted(false);
+            };
+
+            const handleClick = (idx) => {
+                if (flipped.length >= 2 || cards[idx].flipped || cards[idx].matched || isCompleted) return;
+                const newCards = [...cards]; newCards[idx].flipped = true;
+                setCards(newCards);
+                const newFlipped = [...flipped, idx]; setFlipped(newFlipped);
+
+                if (newFlipped.length === 2) {
+                    setMoves(m => m + 1);
+                    const [a, b] = newFlipped;
+                    if (cards[a].content === cards[b].content) {
+                        newCards[a].matched = newCards[b].matched = true;
+                        setCards(newCards); setFlipped([]);
+                        if (newCards.every(c => c.matched)) handleWin();
+                    } else {
+                        setTimeout(() => {
+                            setCards(prev => prev.map((c, i) => (i === a || i === b) ? { ...c, flipped: false } : c));
+                            setFlipped([]);
+                        }, 800);
+                    }
+                }
+            };
+
+            const handleWin = () => {
+                setIsCompleted(true);
+                if(window.confetti) window.confetti();
+                
+                const newCoins = gameData.coins + level.reward;
+                const nextLvl = level.id < GAME_LEVELS.length ? Math.max(gameData.unlockedLevel, level.id + 1) : gameData.unlockedLevel;
+                
+                saveGameData({ coins: newCoins, unlockedLevel: nextLvl });
+            };
+
+            const jumpToLevel = (id) => {
+                if (id <= gameData.unlockedLevel) {
+                    setLevel(GAME_LEVELS[id-1]);
+                }
+            };
+
+            return (
+                <div className="bg-white rounded-3xl p-6 shadow-xl border-2 border-yellow-100">
+                    <div className="flex justify-between items-center mb-4 border-b pb-2">
+                        <div onClick={() => {
+                            const l = prompt(`跳转关卡 (1-${gameData.unlockedLevel}):`);
+                            if(l) jumpToLevel(parseInt(l));
+                        }}>
+                            <h2 className="text-xl font-bold text-yellow-600">🏆 第 {level.id} 关</h2>
+                            <p className="text-xs text-yellow-400">奖励: {level.reward} 金币</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <div className="bg-yellow-100 text-yellow-600 px-3 py-1 rounded-full text-xs font-bold flex items-center"><Icons.Coins size={14} className="mr-1"/> {gameData.coins}</div>
+                            <button onClick={initGame} className="p-2 bg-gray-100 rounded-full hover:bg-gray-200"><Icons.RefreshCcw size={16}/></button>
+                        </div>
+                    </div>
+                    
+                    {!isCompleted ? (
+                        <>
+                            <div className={`grid gap-2 mb-4 ${level.cols}`}>
+                                {cards.map((c, i) => (
+                                    <div key={i} onClick={() => handleClick(i)} className={`aspect-square relative perspective-1000 cursor-pointer transition-transform duration-500 ${c.flipped || c.matched ? 'rotate-y-180' : ''}`} style={{transformStyle:'preserve-3d'}}>
+                                        <div className="absolute inset-0 bg-yellow-200 rounded-lg backface-hidden flex items-center justify-center text-white font-bold text-2xl" style={{backfaceVisibility:'hidden'}}>?</div>
+                                        <div className="absolute inset-0 bg-white border-2 border-yellow-300 rounded-lg flex items-center justify-center text-2xl rotate-y-180 backface-hidden" style={{backfaceVisibility:'hidden'}}>{c.content}</div>
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="flex justify-between text-xs text-gray-500 font-bold px-2">
+                                <span>步数: {moves}/{level.maxMoves}</span>
+                                {moves > level.maxMoves && <span className="text-red-500">步数耗尽!</span>}
+                            </div>
+                        </>
+                    ) : (
+                        <div className="text-center py-10 animate-fade-in">
+                            <div className="text-6xl mb-4">🎉</div>
+                            <h3 className="text-xl font-bold text-gray-800 mb-2">挑战成功！</h3>
+                            <p className="text-yellow-500 font-bold mb-6">+ {level.reward} 金币</p>
+                            {level.id < GAME_LEVELS.length ? (
+                                <button onClick={() => setLevel(GAME_LEVELS[level.id])} className="bg-yellow-400 text-white px-8 py-3 rounded-full font-bold shadow-lg hover:bg-yellow-500 active:scale-95">下一关 ➜</button>
+                            ) : (
+                                <div className="text-purple-500 font-bold">已通关全部66关！太强了！🏆</div>
+                            )}
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // --- 相册组件 ---
+        const Gallery = () => {
+            const [unlocked, setUnlocked] = useState(false);
+            const [code, setCode] = useState('');
+            const [memories, setMemories] = useState([]);
+            const [uploading, setUploading] = useState(false);
+
+            useEffect(() => {
+                const saved = JSON.parse(localStorage.getItem(GALLERY_KEY) || '[]');
+                if (saved.length === 0) {
+                    setMemories([
+                        {id:1, src:'us.jpg', date:'2025.11.06', note:'永远在一起'}, 
+                        {id:2, src:'smile.jpg', date:'2025.11.03', note:'你的笑容'}
+                    ]);
+                } else {
+                    setMemories(saved);
+                }
+            }, []);
+
+            const saveMemory = (newMem) => {
+                const updated = [newMem, ...memories];
+                setMemories(updated);
+                try {
+                    localStorage.setItem(GALLERY_KEY, JSON.stringify(updated));
+                } catch (e) {
+                    alert("相册太满了，请删除一些旧照片后再试！（本地存储空间不足）");
+                }
+            };
+
+            const handleUpload = async (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    setUploading(true);
+                    try {
+                        const base64 = await resizeImage(e.target.files[0]);
+                        const newMem = {
+                            id: Date.now(),
+                            src: base64,
+                            date: new Date().toLocaleDateString(),
+                            note: '我们的回忆 ❤️'
+                        };
+                        saveMemory(newMem);
+                        if(window.confetti) window.confetti();
+                    } catch (err) {
+                        alert("图片处理失败");
+                    }
+                    setUploading(false);
+                }
+            };
+
+            const handleDelete = (id) => {
+                if(confirm("确定要删除这张照片吗？")) {
+                    const updated = memories.filter(m => m.id !== id);
+                    setMemories(updated);
+                    localStorage.setItem(GALLERY_KEY, JSON.stringify(updated));
+                }
+            };
+
+            if (!unlocked) return (
+                <div className="bg-white rounded-3xl p-8 shadow-xl text-center"><div className="text-4xl mb-4">🔒</div><h3 className="font-bold mb-2">输入纪念日解锁</h3><input type="password" value={code} onChange={e=>setCode(e.target.value)} className="w-full border p-2 rounded mb-4 text-center" placeholder="YYYYMMDD"/><button onClick={() => {if(code===ANNIVERSARY_CODE){setUnlocked(true);if(window.confetti)window.confetti();}else alert("不对哦")}} className="w-full bg-purple-500 text-white py-2 rounded font-bold">解锁</button></div>
+            );
+
+            return (
+                <div className="bg-white/90 backdrop-blur rounded-3xl p-6 shadow-xl border-2 border-purple-100 min-h-[500px] flex flex-col">
+                    <div className="flex justify-between items-center mb-4"><h2 className="text-xl font-bold text-purple-600">📸 独家回忆</h2><button onClick={() => {if(prompt("隐藏密码:")===SECRET_PASS){const secret={id:'s'+Date.now(),src:'us.jpg',date:'未来',note:'超级惊喜!',isSecret:true};saveMemory(secret);}}} className="text-purple-300"><Icons.Lock size={16}/></button></div>
+                    
+                    <div className="flex-1 space-y-6 overflow-y-auto max-h-[400px] p-2 scrollbar-hide">
+                        {memories.map(m => (
+                            <div key={m.id} className={`bg-white p-3 shadow-md rotate-1 hover:rotate-0 transition-transform relative group ${m.isSecret?'bg-pink-50 border-dashed border-2 border-pink-300':''}`}>
+                                <img src={m.src} className="w-full h-auto rounded bg-gray-100"/>
+                                <div className="flex justify-between mt-2 text-sm"><span className="text-gray-600 font-bold">{m.note}</span><span className="text-xs text-gray-300">{m.date}</span></div>
+                                <button onClick={()=>handleDelete(m.id)} className="absolute top-2 right-2 bg-red-500 text-white w-6 h-6 rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-xs">×</button>
+                            </div>
+                        ))}
+                    </div>
+                    
+                    <div className="mt-4 pt-4 border-t border-gray-100">
+                        <label className={`flex items-center justify-center w-full py-3 bg-purple-100 text-purple-600 rounded-xl font-bold cursor-pointer hover:bg-purple-200 transition-colors ${uploading?'opacity-50':''}`}>
+                            <span>{uploading ? "处理中..." : "➕ 上传新照片"}</span>
+                            <input type="file" accept="image/*" className="hidden" onChange={handleUpload} disabled={uploading}/>
+                        </label>
+                        <p className="text-[10px] text-gray-400 text-center mt-2">照片将自动压缩并永久保存在此设备</p>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- 惊喜刮刮乐 (更新逻辑: 每天零点刷新) ---
+        const ScratchCard = () => {
+            const canvasRef = useRef(null);
+            const [reward, setReward] = useState("???");
+            const [revealed, setRevealed] = useState(false);
+            const [canScratch, setCanScratch] = useState(true);
+
+            useEffect(()=>{
+                const today = new Date().toLocaleDateString(); 
+                const lastDate = localStorage.getItem('lastScratchDate');
+
+                if(lastDate === today) {
+                    setCanScratch(false);
+                    setReward(localStorage.getItem('lastScratchReward') || "秘密");
+                    setRevealed(true);
+                    return; 
+                }
+
+                initCanvas();
+            },[]);
+
+            const initCanvas = () => {
+                const c=canvasRef.current; if(!c)return; 
+                const ctx=c.getContext('2d');
+                c.width=c.offsetWidth; c.height=c.offsetHeight;
+                ctx.fillStyle='#cbd5e1'; ctx.fillRect(0,0,c.width,c.height);
+                ctx.fillStyle='#64748b'; ctx.font='bold 20px Arial'; ctx.textAlign='center'; ctx.fillText("刮一刮 ✨",c.width/2,c.height/2+8);
+                ctx.globalCompositeOperation='destination-out';
+            }
+
+            const handle=(e)=>{
+                if(revealed || !canScratch) return;
+                const c=canvasRef.current, rect=c.getBoundingClientRect();
+                const x=(e.touches?e.touches[0].clientX:e.clientX)-rect.left, y=(e.touches?e.touches[0].clientY:e.clientY)-rect.top;
+                const ctx=c.getContext('2d'); ctx.beginPath(); ctx.arc(x,y,15,0,Math.PI*2); ctx.fill();
+                
+                if(reward==="???"){
+                    const r=SCRATCH_REWARDS[Math.floor(Math.random()*SCRATCH_REWARDS.length)];
+                    setReward(r); 
+                    localStorage.setItem('lastScratchDate', new Date().toLocaleDateString()); 
+                    localStorage.setItem('lastScratchReward',r);
+                    setTimeout(()=>{
+                        setRevealed(true);
+                        setCanScratch(false);
+                        if(window.confetti)window.confetti()
+                    },2000);
+                }
+            };
+
+            return (
+                <div className="bg-white rounded-3xl p-6 shadow-xl border-2 border-green-100 text-center relative"><h2 className="text-xl font-bold text-green-600 mb-2">✨ 今日好运刮刮乐</h2><div className="relative w-64 h-32 mx-auto rounded-xl overflow-hidden shadow-lg select-none"><div className="absolute inset-0 bg-gradient-to-r from-yellow-100 to-green-100 flex items-center justify-center text-xl font-bold text-green-600 p-4">{reward}</div>{!revealed && canScratch && <canvas ref={canvasRef} className="absolute inset-0 z-10 cursor-crosshair w-full h-full touch-none" onMouseDown={e=>e.buttons===1&&handle(e)} onMouseMove={e=>e.buttons===1&&handle(e)} onTouchMove={handle}/>}{!canScratch && revealed && <div className="absolute top-0 right-0 bg-white/50 text-[10px] px-1">明日再来</div>}</div></div>
+            );
+        };
+
+        const AngryMode = () => {
+            const [popped, setPopped] = useState({});
+            return (
+                <div className="bg-white rounded-3xl p-6 shadow-xl text-center"><h2 className="font-bold mb-4">戳泡泡消气</h2><div className="grid grid-cols-4 gap-3 mb-6">{Array(16).fill(0).map((_,i)=><div key={i} onClick={()=>{if(navigator.vibrate)navigator.vibrate(50);setPopped({...popped,[i]:true})}} className={`rounded-full w-14 h-14 flex items-center justify-center font-bold cursor-pointer transition-all ${popped[i]?'bg-transparent scale-90':'bg-red-100 text-red-300'}`}>{popped[i]?'':'戳'}</div>)}</div><button className="w-full bg-red-500 text-white py-3 rounded-xl font-bold active:scale-95" onClick={()=>alert("截图发给对象兑换按摩一次! 💆‍♂️")}>召唤挨打 🛡️</button></div>
+            );
+        };
+        const SadMode = () => {
+            const [msg, setMsg] = useState(COMFORT_MESSAGES[0]);
+            return (
+                <div className="bg-white rounded-3xl p-8 shadow-xl text-center"><div className="w-full h-48 bg-gray-200 rounded-xl mb-4 overflow-hidden relative"><img src="us.jpg" onError={(e) => e.currentTarget.src='https://picsum.photos/400/300?grayscale'} className="w-full h-full object-cover opacity-80"/><div className="absolute inset-0 flex items-center justify-center text-4xl">🫂</div></div><p className="text-xl text-gray-700 italic py-4">“{msg}”</p><button onClick={()=>setMsg(COMFORT_MESSAGES[Math.floor(Math.random()*COMFORT_MESSAGES.length)])} className="w-full bg-blue-400 text-white py-3 rounded-full font-bold active:scale-95">再夸一个 🪄</button></div>
+            );
+        };
+        const HungryMode = () => {
+            const [food, setFood] = useState("?"); const [spinning, setSpinning] = useState(false);
+            const spin = () => { if(spinning)return; setSpinning(true); let c=0; const i=setInterval(()=>{setFood(FOOD_LIST[Math.floor(Math.random()*FOOD_LIST.length)]);c++;if(c>20){clearInterval(i);setSpinning(false);if(window.confetti)window.confetti();}},80); };
+            return (
+                <div className="bg-white rounded-3xl p-8 shadow-xl text-center"><h2 className="font-bold mb-6">今天吃什么？</h2><div className="h-32 flex items-center justify-center bg-orange-50 rounded-2xl mb-6 text-3xl font-bold text-orange-500">{food}</div><button onClick={spin} disabled={spinning} className="w-full bg-orange-400 text-white py-3 rounded-xl font-bold active:scale-95 disabled:opacity-70">🎲 帮我选！</button></div>
+            );
+        };
+        const HappyMode = () => (
+            <div className="bg-white/90 backdrop-blur rounded-3xl p-8 shadow-xl border-2 border-pink-100 text-center"><div className="w-full h-64 mb-6 rounded-xl border-4 border-white shadow-lg rotate-2 overflow-hidden"><img src="smile.jpg" onError={(e) => e.currentTarget.src='https://picsum.photos/400/500'} className="w-full h-full object-cover"/></div><h2 className="text-3xl font-bold text-pink-500 mb-4">太棒啦！✨</h2><button onClick={()=>{if(window.confetti)window.confetti()}} className="px-8 py-3 bg-pink-500 text-white rounded-full font-bold animate-bounce active:scale-95">放烟花! 🎆</button></div>
+        );
+        const AnswerBook = () => {
+            const [ans, setAns] = useState(null); const [shake, setShake] = useState(false);
+            return (
+                <div className="bg-white rounded-3xl p-8 shadow-xl border-2 border-indigo-100 text-center min-h-[300px] flex flex-col items-center justify-center">{!ans?<div onClick={()=>{setShake(true);setTimeout(()=>{setShake(false);setAns(BOOK_ANSWERS[Math.floor(Math.random()*BOOK_ANSWERS.length)]);if(window.confetti)window.confetti();},800)}} className={`w-40 h-56 bg-indigo-500 rounded-lg shadow-2xl flex items-center justify-center cursor-pointer border-4 border-indigo-300 ${shake?'animate-shake':''}`}><div className="text-white text-5xl">?</div></div>:<div className="animate-fade-in"><div className="text-sm text-gray-400 mb-2">答案是...</div><div className="text-2xl font-bold text-gray-800 mb-6">{ans}</div><button onClick={()=>setAns(null)} className="text-indigo-500 underline text-sm">再问一个</button></div>}</div>
+            );
+        };
+        const SyncSignal = () => {
+            const [task, setTask] = useState(null);
+            return (
+                <div className="bg-white rounded-3xl p-8 shadow-xl min-h-[400px] flex flex-col items-center justify-center relative overflow-hidden border-4 border-pink-100">{!task?<div onClick={()=>{setTask(SYNC_TASKS[Math.floor(Math.random()*SYNC_TASKS.length)]);if(window.confetti)window.confetti()}} className="absolute inset-0 bg-gradient-to-br from-purple-500 to-pink-500 z-20 flex flex-col items-center justify-center cursor-pointer hover:scale-105"><div className="text-7xl mb-6">📡</div><p className="text-white font-bold text-2xl">接收今日默契</p></div>:<div className="w-full animate-fade-in"><div className="text-sm text-gray-400 mb-2 tracking-widest">LOVE CONNECTED</div><h2 className="text-2xl font-bold text-purple-600 mb-2">{task.title}</h2><div className="bg-purple-50 p-6 rounded-2xl border-2 border-purple-100 mb-8 relative"><span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-purple-100 text-purple-600 px-3 py-1 rounded-full text-xs font-bold">此时此刻</span><p className="text-gray-800 font-bold text-lg">{task.task}</p></div><button onClick={()=>setTask(null)} className="text-gray-400 text-xs underline">重置</button></div>}</div>
+            );
+        };
+
+        // --- 主程序 ---
+        const App = () => {
+            const [mode, setMode] = useState('HOME');
+            const [days, setDays] = useState(0);
+            const [target, setTarget] = useState({days: '...', label: '纪念日'});
+            const [play, setPlay] = useState(false);
+            const audioRef = useRef(null);
+
+            useEffect(() => {
+                // 计算在一起天数
+                setDays(Math.floor((new Date() - new Date(START_DATE)) / 86400000));
+                
+                // 计算纪念日倒计时 (默认 12月8号)
+                const t = localStorage.getItem('targetDate');
+                const l = localStorage.getItem('targetLabel');
+                
+                if (t) {
+                    const diff = Math.ceil((new Date(t) - new Date()) / 86400000);
+                    setTarget({days: diff > 0 ? diff : '今天!', label: l || '纪念日'});
+                } else {
+                    const now = new Date();
+                    const currentYear = now.getFullYear();
+                    let targetDate = new Date(currentYear, 11, 8); // 12月8日 (月份从0开始)
+                    // 如果今年已经过了12月8号，就显示明年的
+                    if (now > targetDate) {
+                        targetDate.setFullYear(currentYear + 1);
+                    }
+                    const diff = Math.ceil((targetDate - new Date()) / 86400000);
+                    setTarget({
+                        days: diff,
+                        label: '下次见面(12.8)' 
+                    });
+                }
+            }, []);
+
+            const toggleMusic = () => {
+                if(!audioRef.current){ 
+                    audioRef.current = new Audio('bgm.mp3'); 
+                    audioRef.current.loop = true; 
+                }
+                play ? audioRef.current.pause() : audioRef.current.play(); 
+                setPlay(!play);
+            };
+
+            const renderContent = () => {
+                switch(mode) {
+                    case 'ANGRY': return <AngryMode />;
+                    case 'SAD': return <SadMode />;
+                    case 'HUNGRY': return <HungryMode />;
+                    case 'HAPPY': return <HappyMode />;
+                    case 'MESSAGES': return <MessageBoard />;
+                    case 'GAME': return <MatchingGame />;
+                    case 'SCRATCH': return <ScratchCard />;
+                    case 'BOOK': return <AnswerBook />;
+                    case 'SYNC': return <SyncSignal />;
+                    case 'GALLERY': return <Gallery />;
+                    default: return (
+                        <div className="space-y-4 animate-fade-in">
+                            <div className="grid grid-cols-4 gap-2">
+                                <button onClick={()=>setMode('ANGRY')} className="bg-white p-2 rounded-xl border-b-2 border-red-200 h-20 flex flex-col items-center justify-center active:border-b-0"><Icons.Frown className="text-red-400 mb-1"/><span className="text-xs font-bold text-gray-600">消气</span></button>
+                                <button onClick={()=>setMode('SAD')} className="bg-white p-2 rounded-xl border-b-2 border-blue-200 h-20 flex flex-col items-center justify-center active:border-b-0"><Icons.Meh className="text-blue-400 mb-1"/><span className="text-xs font-bold text-gray-600">求抱</span></button>
+                                <button onClick={()=>setMode('HUNGRY')} className="bg-white p-2 rounded-xl border-b-2 border-orange-200 h-20 flex flex-col items-center justify-center active:border-b-0"><Icons.Utensils className="text-orange-400 mb-1"/><span className="text-xs font-bold text-gray-600">吃饭</span></button>
+                                <button onClick={()=>setMode('HAPPY')} className="bg-white p-2 rounded-xl border-b-2 border-pink-200 h-20 flex flex-col items-center justify-center active:border-b-0"><Icons.Smile className="text-pink-400 mb-1"/><span className="text-xs font-bold text-gray-600">开心</span></button>
+                            </div>
+                            <button onClick={()=>setMode('SYNC')} className="w-full bg-gradient-to-r from-purple-400 to-pink-400 text-white p-4 rounded-2xl shadow-md flex items-center justify-between px-6 relative overflow-hidden active:scale-95"><div className="flex items-center gap-4"><div className="relative"><Icons.HeartHandshake size={32}/><span className="absolute inset-0 bg-white rounded-full opacity-30 animate-ping"></span></div><div className="text-left"><div className="font-bold text-lg">心动默契信号</div><div className="text-xs text-purple-100">接收今日任务</div></div></div><span>➜</span></button>
+                            <button onClick={()=>setMode('MESSAGES')} className="w-full bg-white p-4 rounded-2xl shadow-md border-l-4 border-pink-400 active:scale-95 flex items-center justify-between px-6"><div className="flex items-center gap-4"><div className="bg-pink-100 p-2 rounded-full text-pink-500"><Icons.MessageSquareHeart size={24}/></div><div className="text-left"><div className="font-bold text-gray-800">悄悄话留言板</div><div className="text-xs text-gray-400">留下想对Ta说的话...</div></div></div><span className="text-gray-300">✎</span></button>
+                            <div className="grid grid-cols-2 gap-3">
+                                <button onClick={()=>setMode('GAME')} className="bg-white p-4 rounded-2xl border-b-4 border-yellow-200 flex flex-col items-center justify-center active:border-b-0"><Icons.Gamepad2 className="text-yellow-500 mb-2" size={28}/><div className="font-bold text-gray-700">默契闯关</div><div className="text-xs text-yellow-500">赢金币 ✨</div></button>
+                                <button onClick={()=>setMode('SCRATCH')} className="bg-white p-4 rounded-2xl border-b-4 border-green-200 flex flex-col items-center justify-center active:border-b-0"><Icons.Ticket className="text-green-500 mb-2" size={28}/><div className="font-bold text-gray-700">惊喜刮刮乐</div></button>
+                                <button onClick={()=>setMode('BOOK')} className="bg-white p-4 rounded-2xl border-b-4 border-indigo-200 flex flex-col items-center justify-center active:border-b-0"><Icons.Book className="text-indigo-500 mb-2" size={28}/><div className="font-bold text-gray-700">答案之书</div></button>
+                                <button onClick={()=>setMode('GALLERY')} className="bg-white p-4 rounded-2xl border-b-4 border-purple-200 flex flex-col items-center justify-center active:border-b-0"><Icons.Camera className="text-purple-500 mb-2" size={28}/><div className="font-bold text-gray-700">独家回忆</div><div className="text-xs text-purple-400">可上传 📸</div></button>
+                            </div>
+                        </div>
+                    );
+                }
+            };
+
+            return (
+                <div className="min-h-screen flex flex-col items-center py-6 px-4 bg-gradient-to-b from-pink-50 via-purple-50 to-rose-100 text-gray-800 relative pb-24 overflow-x-hidden">
+                    <div className="fixed top-10 left-10 text-2xl opacity-20 animate-pulse">💌</div><div className="fixed top-40 right-10 text-2xl opacity-20 animate-bounce">✨</div>
+                    <header className="text-center mb-6 w-full z-10 max-w-md">
+                        <div className="inline-block p-1 rounded-full bg-white shadow-md mb-2 animate-bounce"><img src="icon.jpg" onError={(e) => e.currentTarget.src='https://api.dicebear.com/7.x/miniavs/svg?seed=love'} className="w-16 h-16 rounded-full object-cover"/></div>
+                        <h1 className="text-2xl font-bold mb-1 tracking-widest font-serif">恋爱补给站</h1>
+                        <div className="flex justify-center gap-2 w-full px-2 mt-4">
+                            <div className="bg-white/80 backdrop-blur-sm rounded-xl py-2 px-4 shadow-sm border border-pink-100 flex-1"><div className="text-[10px] text-pink-400 font-bold mb-1">在一起</div><div className="text-lg leading-none"><span className="text-2xl font-bold text-pink-500 mr-1">{days}</span><span className="text-xs">天</span></div></div>
+                            <div onClick={()=>{const d=prompt("日期(YYYY-MM-DD):");if(d){const l=prompt("日子?")||"纪念日";localStorage.setItem('targetDate',d);localStorage.setItem('targetLabel',l);window.location.reload()}}} className="bg-gradient-to-r from-purple-500 to-indigo-500 text-white rounded-xl py-2 px-4 shadow-md flex-1 cursor-pointer active:scale-95"><div className="text-[10px] text-purple-100 font-bold mb-1">距离 {target.label}</div><div className="font-mono text-lg font-bold">{target.days} <span className="text-xs">天</span></div></div>
+                        </div>
+                    </header>
+                    <main className="w-full max-w-md z-10 flex-1 relative min-h-[50vh]">
+                        {mode !== 'HOME' && <button onClick={()=>setMode('HOME')} className="mb-4 text-gray-500 flex items-center gap-1 text-sm hover:text-pink-500"><Icons.ArrowLeft size={16}/> 返回首页</button>}
+                        {renderContent()}
+                    </main>
+                    <div className="fixed bottom-6 right-6 z-50"><button onClick={toggleMusic} className={`w-12 h-12 bg-white rounded-full shadow-lg flex items-center justify-center border-2 border-pink-200 ${play?'animate-spin-slow':''}`}><Icons.Music size={20} className={play?'text-pink-500':'text-gray-400'}/></button></div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+<script type="module" src="/index.tsx"></script>
+</body>
+</html>
